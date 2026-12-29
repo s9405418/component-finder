@@ -35,6 +35,8 @@ details{margin-top:12px}summary{padding:10px 0;color:var(--acc);cursor:pointer}
 .vt b{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.vt button{height:46px;min-width:58px;border:1px solid #ffffff55;border-radius:10px;background:none;color:#fff;font:inherit;font-size:16px}
 .vb{position:absolute;bottom:0;left:0;right:0;background:#fff;border-top:1px solid #cdd6d3;padding:10px 16px calc(env(safe-area-inset-bottom) + 12px)}
 .vb p{margin:0 0 8px;font-size:15px;color:#51625f}.vb .bs{display:flex;gap:8px;margin-top:8px}.vb button{flex:1;min-height:46px;border:1px solid #0b5f76;border-radius:10px;background:none;color:#0b5f76;font:inherit;font-size:16px}.vb button.m{background:#0b3b4a;color:#fff}
+.rt{display:grid;grid-template-columns:1fr 1fr;gap:10px}.rt label{font-size:15px;color:var(--mut)}select{display:block;width:100%;height:52px;margin-top:4px;padding:0 10px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font:600 18px inherit}
+.op{color:#0a7a35}.cl{color:#c01818}@media(prefers-color-scheme:dark){.op{color:#5fd08a}.cl{color:#ff8a80}}h2.op,h2.cl{font-size:18px}
 .go{color:var(--acc);font-weight:600;display:block;margin-top:2px}
 </style></head><body>
 <header><div class="row"><input id="q" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" placeholder="輸入編碼" aria-label="輸入編碼或名稱"><button id="cl">清除</button></div></header>
@@ -97,7 +99,7 @@ function tank(t){
 }
 function go(force){
   if(!d)return;const t=q.value.trim();if(t===last&&!force)return;last=t;cur=null;
-  if(!t){m.innerHTML=`<p>輸入銘牌或圖面上的編碼。點、橫線可省略，也可以只輸入前三碼看系統。</p><p class="mut">也可用英文名稱查，例如 bilge pump；或艙櫃標籤，例如 TK 1A。</p><p class="mut">只供辨識。隔離或操作閥件前，請以正式圖面與現場確認為準。</p><p class="mut">資料日期 ${d.built}，存在這支裝置${ready}</p>${pids()}<p><button class="btn alt" id="up">匯入資料檔或 PID 圖檔</button></p>`;$('up').onclick=pick;return}
+  if(!t){m.innerHTML=`<p>輸入銘牌或圖面上的編碼。點、橫線可省略，也可以只輸入前三碼看系統。</p><p class="mut">也可用英文名稱查，例如 bilge pump；或艙櫃標籤，例如 TK 1A。</p><p class="mut">只供辨識。隔離或操作閥件前，請以正式圖面與現場確認為準。</p><p class="mut">資料日期 ${d.built}，存在這支裝置${ready}</p>${(d.R||[]).map((r,i)=>`<p><button class="btn" data-r="${i}">${E(r.name)}路徑</button></p>`).join('')}${pids()}<p><button class="btn alt" id="up">匯入資料檔或 PID 圖檔</button></p>`;$('up').onclick=pick;return}
   const e=d.X.find(x=>x[0].toLowerCase()===t.toLowerCase());if(e)return card(e);
   const k=tank(/^82[23][\s._-]?\d{3}([\s._-]?\d){0,2}$/.test(t)&&!d.X.some(x=>!x[9]&&x[10].startsWith(t.replace(/\D/g,'')))?t.replace(/\D/g,'').replace(/^82[23](\d{3})(\d?).*/,(_,a,b)=>'823_TK'+a+(b?'_'+b:'')):/^0\d\d$/.test(t)?'TK'+t:t);
   if(k&&k.length)return k.length===1?card(k[0]):list(k,`<p class="mut">與「${E(t)}」相關的艙櫃編碼</p>`);
@@ -150,6 +152,40 @@ function empty(err){
   const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1),app=navigator.standalone||matchMedia('(display-mode: standalone)').matches;
   m.innerHTML=(err?`<div class="warn">${err}</div>`:'')+(app?'':`<h1>1. 加入主畫面</h1><p>${ios?'用 Safari 開啟這頁，按「分享」，再選「加入主畫面」。':'按瀏覽器選單，再選「安裝應用程式」或「加到主畫面」。'}</p>${ios?'<p><b>加入後，請從主畫面的圖示開啟，再匯入資料。</b>在 Safari 裡匯入的資料不會帶過去。</p>':''}`)+`<h1>${app?'':'2. '}匯入資料檔</h1><p>選擇收到的「編碼資料」.json 檔。只需匯入一次，之後離線也能查。</p><button class="btn" id="im">選擇資料檔</button><p class="mut">資料只存在這支裝置，不會上傳。</p>`;$('im').onclick=pick}
 db('readonly',s=>s.get('pids')).then(setPk).catch(()=>{}).then(()=>db('readonly',s=>s.get('data'))).then(j=>j?use(j):empty()).catch(()=>empty());
+// ---- 駁運路徑：路徑事先算好放在資料檔，這裡只負責選擇與顯示 ----
+let RT=null;const VK={R:'遙控',M:'手動',Q:'速閉閥',S:'取樣閥'};
+function route(i){
+  if(!RT||RT.i!==i)RT={i,a:'',b:'',k:-1,y:0};const r=d.R[i],nm=c=>{const x=d.X.find(x=>x[0]===c);return x?x[2]||c:c};cur=null;last='';
+  const op=(n,v)=>`<option value="">選擇</option>`+r.T.filter(t=>t[n]).map(t=>`<option value="${E(t[0])}"${t[0]===v?' selected':''}>TK ${E(t[0])} · ${E(t[1])}</option>`).join('');
+  const all=[0,1].flatMap(y=>[0,1].map(k=>[k,y,r.R[`${RT.a}>${RT.b}|${k}|${y}`]])).filter(z=>z[2]);let h='';
+  if(RT.a&&RT.b){
+    if(RT.a===RT.b)h='<div class="warn">來源和目的是同一個艙。</div>';
+    else if(!all.length)h=`<div class="warn">${E(r.none)}</div>`;
+    else{
+      if(!all.some(z=>z[0]===RT.k))RT.k=all.slice().sort((p,q)=>p[2][0].length-q[2][0].length)[0][0];if(!all.some(z=>z[1]===RT.y))RT.y=0;
+      const z=all.find(z=>z[0]===RT.k&&z[1]===RT.y)[2],P=r.P[r.E&&z&&r.T.find(t=>t[0]===RT.b)[1]==='FO'?0:1],ks=[...new Set(all.map(z=>z[0]))],ys=[...new Set(all.map(z=>z[1]))];RT.z=z;RT.pump=P[RT.k];
+      const row=(j,c)=>{const v=r.V[j],x=d.X.find(x=>x[0]===v[0]);return `<button data-v="${E(v[0])}"><b class="code">${E(v[0])}</b><small>${E([VK[v[1]],v[2]&&'圖面標示 '+v[2],x&&x[3]].filter(Boolean).join(' · '))}</small></button>`},o=z[0].filter(j=>r.V[j][1]!=='Q'),Q=z[0].filter(j=>r.V[j][1]==='Q');
+      h=`<div class="rt" style="margin-top:12px"><label>泵浦<select id="rk">${ks.map(k=>`<option value="${k}"${k===RT.k?' selected':''}>${E(nm(P[k]))}</option>`).join('')}</select></label>${ys.length>1?`<label>流量計<select id="ry"><option value="0">經過</option><option value="1"${RT.y?' selected':''}>旁通</option></select></label>`:''}</div>`
+      +(r.warn[RT.b]?`<div class="warn" style="margin:14px 0 0">${E(r.warn[RT.b])}</div>`:'')
+      +`<p><button class="btn" id="rg"${PK[r.no]?'':' disabled'}>在 PID 上看路徑</button></p>${PK[r.no]?'':'<p class="mut">要先匯入 PID 圖檔。</p>'}`
+      +`<h2 class="op">要開（${o.length}）</h2><p class="mut">依油流方向排列，不是操作順序。</p>${li(o.map(row))}`
+      +(Q.length?`<h2>確認保持開啟（${Q.length}）</h2><p class="mut">路徑會經過這些速閉閥。</p>${li(Q.map(row))}`:'')
+      +`<h2 class="cl">要關或確認已關（${z[1].length}）</h2>${li(z[1].map(row))}`;
+    }
+  }
+  m.innerHTML=`<button class="back" id="rb">‹ 首頁</button><h1>${E(r.name)}路徑</h1><p class="mut">依 PID 推算，尚未經現場驗證。只供對圖參考，操作以船上程序和正式圖面為準。不含液位、透氣和溢流檢查。</p><div class="rt"><label>從<select id="ra">${op(2,RT.a)}</select></label><label>到<select id="rt">${op(3,RT.b)}</select></label></div>${h}`;
+  $('rb').onclick=()=>{q.value='';go(1);scrollTo(0,0)};$('ra').onchange=e=>{RT.a=e.target.value;RT.k=-1;route(i)};$('rt').onchange=e=>{RT.b=e.target.value;RT.k=-1;route(i)};
+  if(h&&RT.z&&$('rk')){$('rk').onchange=e=>{RT.k=+e.target.value;route(i)};if($('ry'))$('ry').onchange=e=>{RT.y=+e.target.value;route(i)};$('rg').onclick=()=>openRoute()}
+}
+async function openRoute(c){
+  const r=d.R[RT.i],z=RT.z;if(!PK[r.no])return;await openPid(r.no,null);if(!V)return;const F=j=>r.V[j][0];
+  V.rt={s:z[2],d:z[3],E:r.E,t:`TK ${RT.a} → TK ${RT.b}`,o:new Set(z[0].filter(j=>r.V[j][1]!=='Q').map(F)),q:new Set(z[0].filter(j=>r.V[j][1]==='Q').map(F)),c:new Set(z[1].map(F))};
+  $('vn').textContent=V.rt.t;const p=[...z[2],...z[3]].flatMap(i=>r.E[i]).filter(Boolean),X=p.map(a=>a[0]),Y=p.map(a=>a[1]),x0=Math.min(...X)-120,y0=Math.min(...Y)-120,x1=Math.max(...X)+120,y1=Math.max(...Y)+120;
+  if(c&&V.h.H.some(s=>s[0]===c))return select(c,1);
+  select(null);const b=$('vb').offsetHeight,H=V.Hh-V.top-b;V.z=Math.min(V.W/(x1-x0),H/(y1-y0));V.x=V.W/2-(x0+x1)/2*V.z;V.y=V.top+H/2-(y0+y1)/2*V.z;draw();
+  if(c)$('vb').insertAdjacentHTML('afterbegin',`<p>${E(c)} 不在這張圖上。</p>`);
+}
+m.addEventListener('click',e=>{const a=e.target.closest('[data-r]'),b=e.target.closest('[data-v]');if(a){RT=null;route(+a.dataset.r);scrollTo(0,0)}else if(b)openRoute(b.dataset.v)});
 // ---- PID 看圖 ----
 m.addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(b)openPid(b.dataset.p,cur)});
 const cv=$('cv'),cx=cv.getContext&&cv.getContext('2d');
@@ -177,10 +213,11 @@ function select(c,move,from){
   if(c&&move&&V.hit[0])center(V.hit[0]);panel(x,from);draw();
 }
 function panel(x,from){
-  const b=$('vb');
+  const b=$('vb'),t=V.rt;
+  if(!x&&t){b.innerHTML=`<p style="margin:0">藍線吸入，綠線排出。<br><b class="op" style="color:#0a7a35">綠框要開 ${t.o.size}</b>　<b style="color:#c01818">紅框要關 ${t.c.size}</b>${t.q.size?`　<b style="color:#8a5a00">黃框保持開啟 ${t.q.size}</b>`:''}</p>`;return}
   if(!x){b.innerHTML=from?`<p style="margin:0">${E(from[0])} 沒有標在這張圖上。點圖上的編號可看資料。</p>`:'<p style="margin:0">點圖上的編號可看資料。兩指縮放，連點兩下放大。</p>';return}
-  const on=[...V.same].filter(c=>c!==x[0]&&V.h.H.some(s=>s[0]===c)).length;
-  b.innerHTML=`<div class="code">${E(x[0])}</div><p>${E([x[2],KIND[x[1]],x[5]&&'DN '+x[5]].filter(Boolean).join(' · '))}${on?`<br>同管線的其他管件：${on} 個（藍框）`:''}</p><div class="bs">${V.hit.length>1?`<button id="vn2">下一處（${V.i+1}/${V.hit.length}）</button>`:'<button id="vc">回到標示處</button>'}<button class="m" id="vd">完整資料</button></div>`;
+  const on=t?0:[...V.same].filter(c=>c!==x[0]&&V.h.H.some(s=>s[0]===c)).length;
+  b.innerHTML=`<div class="code">${E(x[0])}${t?t.o.has(x[0])?'　<span style="color:#0a7a35">要開</span>':t.c.has(x[0])?'　<span style="color:#c01818">要關</span>':t.q.has(x[0])?'　<span style="color:#8a5a00">保持開啟</span>':'':''}</div><p>${E([x[2],KIND[x[1]],x[5]&&'DN '+x[5]].filter(Boolean).join(' · '))}${on?`<br>同管線的其他管件：${on} 個（藍框）`:''}</p><div class="bs">${V.hit.length>1?`<button id="vn2">下一處（${V.i+1}/${V.hit.length}）</button>`:'<button id="vc">回到標示處</button>'}<button class="m" id="vd">完整資料</button></div>`;
   if($('vn2')&&V.hit.length>1)$('vn2').onclick=()=>{V.i=(V.i+1)%V.hit.length;center(V.hit[V.i]);panel(x)};else $('vc').onclick=()=>center(V.hit[0]);
   $('vd').onclick=()=>{q.value=x[0];go(1);history.back();scrollTo(0,0)};
 }
@@ -201,8 +238,11 @@ function paint(){
       const a=Math.round((V.x+x*T*s)*r)/r,b=Math.round((V.y+y*T*s)*r)/r,c=Math.round((V.x+(x*T+t.b.width)*s)*r)/r,e=Math.round((V.y+(y*T+t.b.height)*s)*r)/r;cx.drawImage(t.b,a,b,c-a,e-b)}
   }
   const box=(s,f,k,w)=>{const p=Math.max(3,6*V.z),a=V.x+s[1]*V.z-p,b=V.y+s[2]*V.z-p,c=(s[3]-s[1])*V.z+2*p,e=(s[4]-s[2])*V.z+2*p;cx.fillStyle=f;cx.fillRect(a,b,c,e);cx.strokeStyle=k;cx.lineWidth=w;cx.strokeRect(a,b,c,e)};
-  if(V.sel)for(const s of V.h.H){if(s[0]===V.sel)continue;if(V.line.has(s[0]))box(s,'#ffbe0055','#d97f00',2);else if(V.same.has(s[0]))box(s,'#3c8cff40','#1e64dc',2)}
-  V.hit.forEach((s,i)=>box(s,'#ff3c3c44','#d00000',i===V.i?4:2));
+  if(V.rt){const t=V.rt;cx.lineCap=cx.lineJoin='round';cx.lineWidth=Math.max(5,16*V.z);
+    for(const [L,k] of [[t.s,'#1464ff99'],[t.d,'#00a04699']]){cx.strokeStyle=k;cx.beginPath();for(const i of L){let up=1;for(const p of t.E[i]){if(!p){up=1;continue}cx[up?'moveTo':'lineTo'](V.x+p[0]*V.z,V.y+p[1]*V.z);up=0}}cx.stroke()}
+    for(const s of V.h.H)if(t.o.has(s[0]))box(s,'#00a04633','#0a7a35',3);else if(t.c.has(s[0]))box(s,'#ff3c3c22','#d00000',2);else if(t.q.has(s[0]))box(s,'#ffbe0055','#b87800',3)}
+  if(V.sel&&!V.rt)for(const s of V.h.H){if(s[0]===V.sel)continue;if(V.line.has(s[0]))box(s,'#ffbe0055','#d97f00',2);else if(V.same.has(s[0]))box(s,'#3c8cff40','#1e64dc',2)}
+  V.hit.forEach((s,i)=>V.rt?box(s,'#0000','#10201f',5):box(s,'#ff3c3c44','#d00000',i===V.i?4:2));
 }
 function tap(px,py){
   const x=(px-V.x)/V.z,y=(py-V.y)/V.z,R=22/V.z;let b=null,m0=R;
