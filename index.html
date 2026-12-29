@@ -37,14 +37,15 @@ details{margin-top:12px}summary{padding:10px 0;color:var(--acc);cursor:pointer}
 .vb p{margin:0 0 8px;font-size:15px;color:#51625f}.vb .bs{display:flex;gap:8px;margin-top:8px}.vb button{flex:1;min-height:46px;border:1px solid #0b5f76;border-radius:10px;background:none;color:#0b5f76;font:inherit;font-size:16px}.vb button.m{background:#0b3b4a;color:#fff}
 .go{color:var(--acc);font-weight:600;display:block;margin-top:2px}
 </style></head><body>
-<header><div class="row"><input id="q" inputmode="decimal" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" placeholder="輸入編碼" aria-label="輸入編碼或名稱"><input id="q2" inputmode="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" placeholder="輸入編碼" aria-label="輸入編碼或名稱" hidden><button id="kb" aria-label="切換鍵盤">ABC</button><button id="cl">清除</button></div></header>
+<header><div class="row"><input id="q" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" placeholder="輸入編碼" aria-label="輸入編碼或名稱"><button id="cl">清除</button></div></header>
 <input type="file" id="f" multiple hidden>
 <main id="m" aria-live="polite">載入中…</main>
 <div id="v" role="dialog" aria-label="PID 圖"><canvas id="cv"></canvas><div class="vt"><button id="vx">關閉</button><b id="vn"></b></div><div class="vb" id="vb"></div></div>
 <script>
 const $=i=>document.getElementById(i),m=$('m'),E=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const KIND=['管件（閥、濾器、軟管等）','管線','設備','艙櫃液位感測器','艙櫃液位／溫度開關','設備內部元件（廠家編號）'],BASIS={'清單':'manual 清單列在此系統','泵浦':'含此系統的泵浦','相關':'相關設備的 manual','缺檔':'清單有列，但資料夾內找不到檔案'};
-let q=$('q'),d,N,last='',ready='',PK={},cur=null;
+const q=$('q');
+let d,N,last='',ready='',PK={},cur=null;
 const sf=x=>x[9]&&x[9].sfi||x[0].slice(0,3);
 const li=a=>'<ul>'+a.map(x=>'<li>'+x+'</li>').join('')+'</ul>';
 const dwg=i=>{const [n,t]=d.D[i],h=`<b>${E(t||n)}</b><small class="code">${E(n)}</small>`;return PK[n]?`<button data-p="${E(n)}">${h}<span class="go">在 PID 上看 ›</span></button>`:h};
@@ -96,7 +97,7 @@ function tank(t){
 }
 function go(force){
   if(!d)return;const t=q.value.trim();if(t===last&&!force)return;last=t;cur=null;
-  if(!t){m.innerHTML=`<p>輸入銘牌或圖面上的編碼。點、橫線可省略，也可以只輸入前三碼看系統。</p><p class="mut">按 ABC 可用英文名稱查，例如 bilge pump；或艙櫃標籤，例如 TK 1A。</p><p class="mut">只供辨識。隔離或操作閥件前，請以正式圖面與現場確認為準。</p><p class="mut">資料日期 ${d.built}，存在這支裝置${ready}</p>${pids()}<p><button class="btn alt" id="up">匯入資料檔或 PID 圖檔</button></p>`;$('up').onclick=pick;return}
+  if(!t){m.innerHTML=`<p>輸入銘牌或圖面上的編碼。點、橫線可省略，也可以只輸入前三碼看系統。</p><p class="mut">也可用英文名稱查，例如 bilge pump；或艙櫃標籤，例如 TK 1A。</p><p class="mut">只供辨識。隔離或操作閥件前，請以正式圖面與現場確認為準。</p><p class="mut">資料日期 ${d.built}，存在這支裝置${ready}</p>${pids()}<p><button class="btn alt" id="up">匯入資料檔或 PID 圖檔</button></p>`;$('up').onclick=pick;return}
   const e=d.X.find(x=>x[0].toLowerCase()===t.toLowerCase());if(e)return card(e);
   const k=tank(/^82[23][\s._-]?\d{3}([\s._-]?\d){0,2}$/.test(t)&&!d.X.some(x=>!x[9]&&x[10].startsWith(t.replace(/\D/g,'')))?t.replace(/\D/g,'').replace(/^82[23](\d{3})(\d?).*/,(_,a,b)=>'823_TK'+a+(b?'_'+b:'')):/^0\d\d$/.test(t)?'TK'+t:t);
   if(k&&k.length)return k.length===1?card(k[0]):list(k,`<p class="mut">與「${E(t)}」相關的艙櫃編碼</p>`);
@@ -114,12 +115,10 @@ function go(force){
   if(S){m.innerHTML=`<div class="warn">索引裡沒有 <span class="code">${E(t)}</span>。前三碼 ${s} 屬於下面這個系統，請核對編碼有沒有打錯。</div><h1>${E(S[0])}</h1>`+path(s)+sys(s,[])+comps(s);return}
   m.innerHTML=`<div class="warn">查不到 <span class="code">${E(t)}</span>，前三碼也不是已知的系統。</div>`;
 }
-[$('q'),$('q2')].forEach(e=>{e.oninput=()=>go();e.onkeydown=k=>{if(k.key==='Enter')e.blur()}});
+q.oninput=()=>go();q.onkeydown=e=>{if(e.key==='Enter')q.blur()};
 // 按鈕不搶走輸入框的焦點，鍵盤才不會收起
-['cl','kb'].forEach(i=>$(i).onmousedown=e=>e.preventDefault());
+$('cl').onmousedown=e=>e.preventDefault();
 $('cl').onclick=()=>{q.value='';go();q.focus()};
-// 數字與文字各用一個輸入框：同一個輸入框改 inputmode，手機不一定會重新叫出鍵盤
-$('kb').onclick=()=>{const o=q,n=o===$('q')?$('q2'):$('q');n.value=o.value;n.hidden=false;q=n;n.focus();o.hidden=true;$('kb').textContent=n===$('q')?'ABC':'123';try{n.setSelectionRange(n.value.length,n.value.length)}catch(_){}};
 // 資料只存在裝置的 IndexedDB，不會上傳
 const db=(m,f)=>new Promise((ok,no)=>{const o=indexedDB.open('component-finder',1);o.onupgradeneeded=()=>o.result.createObjectStore('kv');o.onerror=()=>no(o.error);o.onsuccess=()=>{const t=o.result.transaction('kv',m),r=f(t.objectStore('kv'));t.oncomplete=()=>{o.result.close();ok(r.result)};t.onerror=t.onabort=()=>no(t.error)}});
 function use(j){d=j;d.X.forEach(x=>x[10]=x[0].replace(/\D/g,''));N=d.X.map(x=>((x[9]&&x[9].kw||'')+' '+x[2]+' '+d.S[sf(x)][0]).toLowerCase());go(1);if(matchMedia('(hover: hover) and (pointer: fine)').matches)q.focus()}
