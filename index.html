@@ -123,7 +123,8 @@ $('kb').onclick=()=>{const o=q,n=o===$('q')?$('q2'):$('q');n.value=o.value;n.hid
 // 資料只存在裝置的 IndexedDB，不會上傳
 const db=(m,f)=>new Promise((ok,no)=>{const o=indexedDB.open('component-finder',1);o.onupgradeneeded=()=>o.result.createObjectStore('kv');o.onerror=()=>no(o.error);o.onsuccess=()=>{const t=o.result.transaction('kv',m),r=f(t.objectStore('kv'));t.oncomplete=()=>{o.result.close();ok(r.result)};t.onerror=t.onabort=()=>no(t.error)}});
 function use(j){d=j;d.X.forEach(x=>x[10]=x[0].replace(/\D/g,''));N=d.X.map(x=>((x[9]&&x[9].kw||'')+' '+x[2]+' '+d.S[sf(x)][0]).toLowerCase());go(1);if(matchMedia('(hover: hover) and (pointer: fine)').matches)q.focus()}
-function pick(){$('f').value='';$('f').click()}
+let busy=0;
+function pick(){busy=1;$('f').value='';$('f').click()}
 const pids=()=>{const n=Object.values(PK).sort((a,b)=>a.title.localeCompare(b.title)),l=()=>li(n.map(h=>`<button data-p="${E(h.no)}"><b>${E(h.title)}</b><small class="code">${E(h.no)}</small></button>`));return !n.length?'':n.length>6?`<details><summary>PID 圖（${n.length} 張）</summary>${l()}</details>`:`<h2>PID 圖（${n.length} 張）</h2>${l()}`};
 $('f').onchange=async e=>{const F=[...e.target.files];if(!F.length)return;let nd=null,np=0,err='';
   for(const f of F){
@@ -223,5 +224,9 @@ if(cv.addEventListener){
   document.addEventListener('gesturestart',e=>{if(V)e.preventDefault()});
 }
 
+// 切回 app 時檢查新版；正在查詢、看圖或匯入時不重新載入，等下次閒置再換
+if('serviceWorker'in navigator){const w=navigator.serviceWorker,had=w.controller;let nu=0;const rl=()=>{if(nu&&!busy&&!q.value&&!$('v').classList.contains('on'))location.reload()};
+w.addEventListener('controllerchange',()=>{if(had){nu=1;rl()}});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){rl();w.getRegistration().then(r=>r&&r.update()).catch(()=>{})}})}
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{ready='，已可離線使用';if(d&&!q.value)go(1);navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}).catch(()=>{});
 </script></body></html>
