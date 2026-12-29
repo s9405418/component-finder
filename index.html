@@ -43,8 +43,9 @@ details{margin-top:12px}summary{padding:10px 0;color:var(--acc);cursor:pointer}
 <div id="v" role="dialog" aria-label="PID 圖"><canvas id="cv"></canvas><div class="vt"><button id="vx">關閉</button><b id="vn"></b></div><div class="vb" id="vb"></div></div>
 <script>
 const $=i=>document.getElementById(i),q=$('q'),m=$('m'),E=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const KIND=['管件（閥、濾器、軟管等）','管線','設備','艙櫃液位感測器','艙櫃液位／溫度開關'],BASIS={'清單':'manual 清單列在此系統','泵浦':'含此系統的泵浦','相關':'相關設備的 manual','缺檔':'清單有列，但資料夾內找不到檔案'};
+const KIND=['管件（閥、濾器、軟管等）','管線','設備','艙櫃液位感測器','艙櫃液位／溫度開關','設備內部元件（廠家編號）'],BASIS={'清單':'manual 清單列在此系統','泵浦':'含此系統的泵浦','相關':'相關設備的 manual','缺檔':'清單有列，但資料夾內找不到檔案'};
 let d,N,last='',ready='',PK={},cur=null;
+const sf=x=>x[9]&&x[9].sfi||x[0].slice(0,3);
 const li=a=>'<ul>'+a.map(x=>'<li>'+x+'</li>').join('')+'</ul>';
 const dwg=i=>{const [n,t]=d.D[i],h=`<b>${E(t||n)}</b><small class="code">${E(n)}</small>`;return PK[n]?`<button data-p="${E(n)}">${h}<span class="go">在 PID 上看 ›</span></button>`:h};
 function sys(s,own,pumps){
@@ -75,11 +76,11 @@ function path(s){const S=d.S[s];return `<div class="mut">${E(S[3])}<br>› ${s.s
 function comps(s){const u=d.S[s][5];return u.length?`<details><summary>此系統的 UniSea component（${u.length}）</summary>${li(u.map(c=>`<b>${E(c[1])}</b><small class="code">${E(c[0])}</small>`))}</details>`:''}
 function card(x,back){
   cur=x;
-  const s=x[0].slice(0,3),R=[['名稱',x[2]],['類別',KIND[x[1]]],['管線',x[4]],['位置',x[3]]].concat(x[9]?x[9].rows:[]).filter(r=>r[1]);
-  m.innerHTML=(back?'<button class="back" id="bk">‹ 回到結果</button>':'')+`<div class="code">${E(x[0])}</div><h1>${E(d.S[s][0])}</h1>${path(s)}<dl>${R.map(r=>`<dt>${r[0]}</dt><dd>${E(r[1])}</dd>`).join('')}</dl>`+(x[1]===3?'<p class="mut">接線盒標籤印 823，圖面與 IO List 用 822，指同一支感測器。</p>':'')+[...new Set(x[6])].map(pipeRow).join('')+sys(s,x[7],x[8])+comps(s);
+  const s=sf(x),R=[['名稱',x[2]],['類別',KIND[x[1]]],['管線',x[4]],['位置',x[3]]].concat(x[9]?x[9].rows:[]).filter(r=>r[1]);
+  m.innerHTML=(back?'<button class="back" id="bk">‹ 回到結果</button>':'')+`<div class="code">${E(x[0])}</div><h1>${E(d.S[s][0])}</h1>${path(s)}<dl>${R.map(r=>`<dt>${r[0]}</dt><dd>${E(r[1])}</dd>`).join('')}</dl>`+(x[1]===5?'<p class="mut">這是設備廠家的編號，不是 SFI。</p>':'')+(x[1]===3?'<p class="mut">接線盒標籤印 823，圖面與 IO List 用 822，指同一支感測器。</p>':'')+[...new Set(x[6])].map(pipeRow).join('')+sys(s,x[7],x[8])+comps(s);
   if(back)$('bk').onclick=()=>go(1);scrollTo(0,0);
 }
-function rows(a){return li(a.map(x=>`<button data-c="${E(x[0])}"><b class="code">${E(x[0])}</b><small>${E(d.S[x[0].slice(0,3)][0])}${x[2]?' · '+E(x[2]):''}${x[5]?' · DN '+E(x[5]):''}</small></button>`))}
+function rows(a){return li(a.map(x=>`<button data-c="${E(x[0])}"><b class="code">${E(x[0])}</b><small>${E(d.S[sf(x)][0])}${x[2]?' · '+E(x[2]):''}${x[5]?' · DN '+E(x[5]):''}</small></button>`))}
 function list(a,head){
   cur=null;
   m.innerHTML=(head||'')+(a.length?`<h2>${a.length>60?'前 60 筆，共 ':''}${a.length} 筆</h2>`+rows(a.slice(0,60)):'');
@@ -100,8 +101,8 @@ function go(force){
   const k=tank(/^82[23][\s._-]?\d{3}([\s._-]?\d){0,2}$/.test(t)&&!d.X.some(x=>!x[9]&&x[10].startsWith(t.replace(/\D/g,'')))?t.replace(/\D/g,'').replace(/^82[23](\d{3})(\d?).*/,(_,a,b)=>'823_TK'+a+(b?'_'+b:'')):/^0\d\d$/.test(t)?'TK'+t:t);
   if(k&&k.length)return k.length===1?card(k[0]):list(k,`<p class="mut">與「${E(t)}」相關的艙櫃編碼</p>`);
   if(/[a-z]/i.test(t)){
-    const w=t.toLowerCase().split(/\s+/);
-    const a=d.X.filter((x,i)=>w.every(k=>N[i].includes(k)));return list(a,`<p class="mut">${a.length?'名稱或系統含':'找不到名稱或系統含'}「${E(t)}」${a.length?'':'的編碼。'}</p>`);
+    const w=t.toLowerCase().split(/\s+/),rank=x=>x[1]===2?0:1;
+    const re=w.map(k=>new RegExp('(^|[^a-z0-9])'+k.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')));let a=d.X.filter((x,i)=>re.every(r=>r.test(N[i])));if(!a.length)a=d.X.filter((x,i)=>w.every(k=>N[i].includes(k)));a.sort((p,r)=>rank(p)-rank(r));return list(a,`<p class="mut">${a.length?'名稱或系統含':'找不到名稱或系統含'}「${E(t)}」${a.length?'':'的編碼。'}</p>`);
   }
   const n=t.replace(/\D/g,'');if(!n){m.innerHTML='<p>請輸入數字編碼或英文名稱。</p>';return}
   const ex=d.X.filter(x=>x[10]===n);if(ex.length===1)return card(ex[0]);
@@ -118,9 +119,9 @@ $('cl').onclick=()=>{q.value='';go();q.focus()};
 $('kb').onclick=()=>{const n=q.inputMode==='decimal';q.inputMode=n?'text':'decimal';$('kb').textContent=n?'123':'ABC';q.blur();q.focus()};
 // 資料只存在裝置的 IndexedDB，不會上傳
 const db=(m,f)=>new Promise((ok,no)=>{const o=indexedDB.open('component-finder',1);o.onupgradeneeded=()=>o.result.createObjectStore('kv');o.onerror=()=>no(o.error);o.onsuccess=()=>{const t=o.result.transaction('kv',m),r=f(t.objectStore('kv'));t.oncomplete=()=>{o.result.close();ok(r.result)};t.onerror=t.onabort=()=>no(t.error)}});
-function use(j){d=j;d.X.forEach(x=>x[10]=x[0].replace(/\D/g,''));N=d.X.map(x=>(x[2]+' '+d.S[x[0].slice(0,3)][0]).toLowerCase());go(1);q.focus()}
+function use(j){d=j;d.X.forEach(x=>x[10]=x[0].replace(/\D/g,''));N=d.X.map(x=>((x[9]&&x[9].kw||'')+' '+x[2]+' '+d.S[sf(x)][0]).toLowerCase());go(1);q.focus()}
 function pick(){$('f').value='';$('f').click()}
-const pids=()=>{const n=Object.values(PK);return n.length?`<h2>PID 圖（${n.length} 張）</h2>${li(n.map(h=>`<button data-p="${E(h.no)}"><b>${E(h.title)}</b><small class="code">${E(h.no)}</small></button>`))}`:''};
+const pids=()=>{const n=Object.values(PK).sort((a,b)=>a.title.localeCompare(b.title)),l=()=>li(n.map(h=>`<button data-p="${E(h.no)}"><b>${E(h.title)}</b><small class="code">${E(h.no)}</small></button>`));return !n.length?'':n.length>6?`<details><summary>PID 圖（${n.length} 張）</summary>${l()}</details>`:`<h2>PID 圖（${n.length} 張）</h2>${l()}`};
 $('f').onchange=async e=>{const F=[...e.target.files];if(!F.length)return;let nd=null,np=0,err='';
   for(const f of F){
     try{
