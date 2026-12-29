@@ -29,16 +29,24 @@ details{margin-top:12px}summary{padding:10px 0;color:var(--acc);cursor:pointer}
 .btn{font:inherit;font-weight:600;min-height:50px;padding:0 22px;border:1px solid var(--acc);border-radius:10px;background:var(--bar);color:#fff}.btn.alt{background:none;color:var(--acc);font-weight:400}
 .sp{margin:0;border-top:1px solid var(--line)}dl+.sp{margin-top:12px}.sp summary{padding:12px 0;font-weight:600;color:var(--ink)}.sp summary small{font-weight:400;font-size:15px;color:var(--mut);margin-left:10px}.in{margin:0 0 14px 18px;font-size:16px}.in dt{max-width:7em}
 .warn{border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:var(--card);margin-bottom:16px}
+#v{position:fixed;inset:0;z-index:9;background:#fff;color:#10201f;display:none}#v.on{display:block}body.pid{overflow:hidden}
+#cv{position:absolute;inset:0;width:100%;height:100%;touch-action:none;-webkit-user-select:none;user-select:none}
+.vt{position:absolute;top:0;left:0;right:0;display:flex;align-items:center;gap:12px;padding:calc(env(safe-area-inset-top) + 6px) 12px 6px;background:#0b3b4a;color:#fff}
+.vt b{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.vt button{height:46px;min-width:58px;border:1px solid #ffffff55;border-radius:10px;background:none;color:#fff;font:inherit;font-size:16px}
+.vb{position:absolute;bottom:0;left:0;right:0;background:#fff;border-top:1px solid #cdd6d3;padding:10px 16px calc(env(safe-area-inset-bottom) + 12px)}
+.vb p{margin:0 0 8px;font-size:15px;color:#51625f}.vb .bs{display:flex;gap:8px;margin-top:8px}.vb button{flex:1;min-height:46px;border:1px solid #0b5f76;border-radius:10px;background:none;color:#0b5f76;font:inherit;font-size:16px}.vb button.m{background:#0b3b4a;color:#fff}
+.go{color:var(--acc);font-weight:600;display:block;margin-top:2px}
 </style></head><body>
 <header><div class="row"><input id="q" inputmode="decimal" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" placeholder="輸入編碼" aria-label="輸入編碼或名稱"><button id="kb" aria-label="切換鍵盤">ABC</button><button id="cl">清除</button></div></header>
-<input type="file" id="f" accept=".json,application/json" hidden>
+<input type="file" id="f" multiple hidden>
 <main id="m" aria-live="polite">載入中…</main>
+<div id="v" role="dialog" aria-label="PID 圖"><canvas id="cv"></canvas><div class="vt"><button id="vx">關閉</button><b id="vn"></b></div><div class="vb" id="vb"></div></div>
 <script>
 const $=i=>document.getElementById(i),q=$('q'),m=$('m'),E=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const KIND=['管件（閥、濾器、軟管等）','管線','設備','艙櫃液位感測器','艙櫃液位／溫度開關'],BASIS={'清單':'manual 清單列在此系統','泵浦':'含此系統的泵浦','相關':'相關設備的 manual','缺檔':'清單有列，但資料夾內找不到檔案'};
-let d,N,last='',ready='';
+let d,N,last='',ready='',PK={},cur=null;
 const li=a=>'<ul>'+a.map(x=>'<li>'+x+'</li>').join('')+'</ul>';
-const dwg=i=>`<b>${E(d.D[i][1]||d.D[i][0])}</b><small class="code">${E(d.D[i][0])}</small>`;
+const dwg=i=>{const [n,t]=d.D[i],h=`<b>${E(t||n)}</b><small class="code">${E(n)}</small>`;return PK[n]?`<button data-p="${E(n)}">${h}<span class="go">在 PID 上看 ›</span></button>`:h};
 function sys(s,own,pumps){
   const S=d.S[s];if(!S)return '';
   const seen=new Set(own),pid=own.filter(i=>d.D[i][2]),oth=own.filter(i=>!d.D[i][2]),same=S[1].filter(i=>!seen.has(i));let h='';
@@ -66,12 +74,14 @@ function pipeRow(i){
 function path(s){const S=d.S[s];return `<div class="mut">${E(S[3])}<br>› ${s.slice(0,2)} ${E(S[4])}<br>› ${s} ${E(S[0])}</div>`}
 function comps(s){const u=d.S[s][5];return u.length?`<details><summary>此系統的 UniSea component（${u.length}）</summary>${li(u.map(c=>`<b>${E(c[1])}</b><small class="code">${E(c[0])}</small>`))}</details>`:''}
 function card(x,back){
+  cur=x;
   const s=x[0].slice(0,3),R=[['名稱',x[2]],['類別',KIND[x[1]]],['管線',x[4]],['位置',x[3]]].concat(x[9]?x[9].rows:[]).filter(r=>r[1]);
   m.innerHTML=(back?'<button class="back" id="bk">‹ 回到結果</button>':'')+`<div class="code">${E(x[0])}</div><h1>${E(d.S[s][0])}</h1>${path(s)}<dl>${R.map(r=>`<dt>${r[0]}</dt><dd>${E(r[1])}</dd>`).join('')}</dl>`+(x[1]===3?'<p class="mut">接線盒標籤印 823，圖面與 IO List 用 822，指同一支感測器。</p>':'')+[...new Set(x[6])].map(pipeRow).join('')+sys(s,x[7],x[8])+comps(s);
   if(back)$('bk').onclick=()=>go(1);scrollTo(0,0);
 }
 function rows(a){return li(a.map(x=>`<button data-c="${E(x[0])}"><b class="code">${E(x[0])}</b><small>${E(d.S[x[0].slice(0,3)][0])}${x[2]?' · '+E(x[2]):''}${x[5]?' · DN '+E(x[5]):''}</small></button>`))}
 function list(a,head){
+  cur=null;
   m.innerHTML=(head||'')+(a.length?`<h2>${a.length>60?'前 60 筆，共 ':''}${a.length} 筆</h2>`+rows(a.slice(0,60)):'');
   m.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>card(d.X.find(x=>x[0]===b.dataset.c),1));scrollTo(0,0);
 }
@@ -84,8 +94,8 @@ function tank(t){
   const re=new RegExp('\\b(?:TK|TANK)\\.? ?(?:PS |SB |MID )?0*'+T+'[AB]?\\b','i');return a.concat(d.X.filter(x=>!x[9]&&re.test(x[2])));
 }
 function go(force){
-  if(!d)return;const t=q.value.trim();if(t===last&&!force)return;last=t;
-  if(!t){m.innerHTML=`<p>輸入銘牌或圖面上的編碼。點、橫線可省略，也可以只輸入前三碼看系統。</p><p class="mut">按 ABC 可用英文名稱查，例如 bilge pump；或艙櫃標籤，例如 TK 1A。</p><p class="mut">只供辨識。隔離或操作閥件前，請以正式圖面與現場確認為準。</p><p class="mut">資料日期 ${d.built}，存在這支裝置${ready}</p><p><button class="btn alt" id="up">更換資料檔</button></p>`;$('up').onclick=pick;return}
+  if(!d)return;const t=q.value.trim();if(t===last&&!force)return;last=t;cur=null;
+  if(!t){m.innerHTML=`<p>輸入銘牌或圖面上的編碼。點、橫線可省略，也可以只輸入前三碼看系統。</p><p class="mut">按 ABC 可用英文名稱查，例如 bilge pump；或艙櫃標籤，例如 TK 1A。</p><p class="mut">只供辨識。隔離或操作閥件前，請以正式圖面與現場確認為準。</p><p class="mut">資料日期 ${d.built}，存在這支裝置${ready}</p>${pids()}<p><button class="btn alt" id="up">匯入資料檔或 PID 圖檔</button></p>`;$('up').onclick=pick;return}
   const e=d.X.find(x=>x[0].toLowerCase()===t.toLowerCase());if(e)return card(e);
   const k=tank(/^82[23][\s._-]?\d{3}([\s._-]?\d){0,2}$/.test(t)&&!d.X.some(x=>!x[9]&&x[10].startsWith(t.replace(/\D/g,'')))?t.replace(/\D/g,'').replace(/^82[23](\d{3})(\d?).*/,(_,a,b)=>'823_TK'+a+(b?'_'+b:'')):/^0\d\d$/.test(t)?'TK'+t:t);
   if(k&&k.length)return k.length===1?card(k[0]):list(k,`<p class="mut">與「${E(t)}」相關的艙櫃編碼</p>`);
@@ -110,14 +120,104 @@ $('kb').onclick=()=>{const n=q.inputMode==='decimal';q.inputMode=n?'text':'decim
 const db=(m,f)=>new Promise((ok,no)=>{const o=indexedDB.open('component-finder',1);o.onupgradeneeded=()=>o.result.createObjectStore('kv');o.onerror=()=>no(o.error);o.onsuccess=()=>{const t=o.result.transaction('kv',m),r=f(t.objectStore('kv'));t.oncomplete=()=>{o.result.close();ok(r.result)};t.onerror=t.onabort=()=>no(t.error)}});
 function use(j){d=j;d.X.forEach(x=>x[10]=x[0].replace(/\D/g,''));N=d.X.map(x=>(x[2]+' '+d.S[x[0].slice(0,3)][0]).toLowerCase());go(1);q.focus()}
 function pick(){$('f').value='';$('f').click()}
-$('f').onchange=async e=>{const f=e.target.files[0];if(!f)return;let j;
-  try{j=JSON.parse(await f.text());if(j.app!=='component-finder'||j.schema!==1||!Array.isArray(j.X))throw 0}catch(_){return empty('這不是正確的資料檔。請選擇同事傳給你的「編碼資料」.json 檔。')}
-  try{await db('readwrite',s=>s.put(j,'data'))}catch(_){use(j);m.insertAdjacentHTML('afterbegin','<div class="warn">資料可以使用，但無法存到這支裝置，關閉後要重新匯入。請確認不是無痕模式，且儲存空間足夠。</div>');return}
-  navigator.storage&&navigator.storage.persist&&navigator.storage.persist();q.value='';use(j)};
+const pids=()=>{const n=Object.values(PK);return n.length?`<h2>PID 圖（${n.length} 張）</h2>${li(n.map(h=>`<button data-p="${E(h.no)}"><b>${E(h.title)}</b><small class="code">${E(h.no)}</small></button>`))}`:''};
+$('f').onchange=async e=>{const F=[...e.target.files];if(!F.length)return;let nd=null,np=0,err='';
+  for(const f of F){
+    try{
+      if(await f.slice(0,7).text()==='CFPID1\n'){
+        const n=new DataView(await f.slice(7,11).arrayBuffer()).getUint32(0,true),h=JSON.parse(await f.slice(11,11+n).text()),B=11+n;
+        if(h.app!=='component-finder'||h.type!=='pid'||h.schema!==1)throw 0;
+        const end=h.D.reduce((m,x)=>Math.max(m,x.off+x.len),0);if(f.size!==B+end)throw 0;
+        const bufs=[];for(const x of h.D)bufs.push(await f.slice(B+x.off,B+x.off+x.len).arrayBuffer());
+        const hs=h.D.map(x=>({...x,tile:h.tile,built:h.built}));
+        try{await db('readwrite',s=>{s.delete(IDBKeyRange.bound('pid:','pid:\uffff'));hs.forEach((x,i)=>s.put(bufs[i],'pid:'+x.no));return s.put(hs,'pids')})}catch(_){err='PID 圖檔存不進這支裝置，請確認儲存空間足夠。';continue}
+        setPk(hs);np=hs.length;continue;
+      }
+      const j=JSON.parse(await f.text());if(j.app!=='component-finder'||j.schema!==1||!Array.isArray(j.X))throw 0;
+      nd=j;try{await db('readwrite',s=>s.put(j,'data'))}catch(_){err='資料可以使用，但無法存到這支裝置，關閉後要重新匯入。請確認不是無痕模式，且儲存空間足夠。'}
+    }catch(_){err=`「${E(f.name)}」不是正確或完整的檔案。請選擇「編碼資料」.json 或「PID圖檔」.bin。`}
+  }
+  navigator.storage&&navigator.storage.persist&&navigator.storage.persist();q.value='';
+  if(nd)use(nd);else if(d)go(1);else return empty(err||'PID 圖檔已存好，還需要匯入「編碼資料」.json 檔。');
+  const msg=err||(np?`已匯入 ${np} 張 PID 圖。`:'');if(msg)m.insertAdjacentHTML('afterbegin',`<div class="warn">${msg}</div>`)};
+function setPk(hs){PK={};(hs||[]).forEach(h=>PK[h.no]=h)}
 function empty(err){
   if(err&&d){go(1);m.insertAdjacentHTML('afterbegin',`<div class="warn">${err}</div>`);return}
   const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1),app=navigator.standalone||matchMedia('(display-mode: standalone)').matches;
   m.innerHTML=(err?`<div class="warn">${err}</div>`:'')+(app?'':`<h1>1. 加入主畫面</h1><p>${ios?'用 Safari 開啟這頁，按「分享」，再選「加入主畫面」。':'按瀏覽器選單，再選「安裝應用程式」或「加到主畫面」。'}</p>${ios?'<p><b>加入後，請從主畫面的圖示開啟，再匯入資料。</b>在 Safari 裡匯入的資料不會帶過去。</p>':''}`)+`<h1>${app?'':'2. '}匯入資料檔</h1><p>選擇收到的「編碼資料」.json 檔。只需匯入一次，之後離線也能查。</p><button class="btn" id="im">選擇資料檔</button><p class="mut">資料只存在這支裝置，不會上傳。</p>`;$('im').onclick=pick}
-db('readonly',s=>s.get('data')).then(j=>j?use(j):empty()).catch(()=>empty());
+db('readonly',s=>s.get('pids')).then(setPk).catch(()=>{}).then(()=>db('readonly',s=>s.get('data'))).then(j=>j?use(j):empty()).catch(()=>empty());
+// ---- PID 看圖 ----
+m.addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(b)openPid(b.dataset.p,cur)});
+const cv=$('cv'),cx=cv.getContext&&cv.getContext('2d');
+let V=null,raf=0;
+async function openPid(no,x){
+  let buf;try{buf=await db('readonly',s=>s.get('pid:'+no))}catch(_){}
+  if(!buf){m.insertAdjacentHTML('afterbegin','<div class="warn">這張圖讀不到，請重新匯入 PID 圖檔。</div>');scrollTo(0,0);return}
+  V={h:PK[no],buf,z:0,x:0,y:0,sel:null,hit:[],i:0,C:new Map(),P:new Map()};
+  $('vn').textContent=V.h.title;$('v').classList.add('on');document.body.classList.add('pid');history.pushState({pid:1},'');q.blur();
+  size();fit();select(x&&V.h.H.some(s=>s[0]===x[0])?x[0]:null,1,x);
+}
+function shut(){if(!V)return;V.C.forEach(t=>t.b&&t.b.close&&t.b.close());V=null;$('v').classList.remove('on');document.body.classList.remove('pid')}
+$('vx').onclick=()=>history.back();
+if(typeof addEventListener==='function'){addEventListener('popstate',shut);addEventListener('resize',()=>{if(V){size();draw()}});addEventListener('keydown',e=>{if(V&&e.key==='Escape')history.back()})}
+function size(){const r=devicePixelRatio||1;V.W=innerWidth;V.Hh=innerHeight;cv.width=Math.round(V.W*r);cv.height=Math.round(V.Hh*r);V.r=r;V.top=document.querySelector('.vt').offsetHeight}
+const minZ=()=>Math.min(V.W/V.h.w,(V.Hh-V.top-140)/V.h.h);
+function fit(){V.z=minZ();V.x=(V.W-V.h.w*V.z)/2;V.y=V.top+(V.Hh-V.top-140-V.h.h*V.z)/2;draw()}
+function clamp(){const w=V.h.w*V.z,h=V.h.h*V.z,a=V.W/2,b=V.Hh/2;V.x=Math.min(a,Math.max(a-w,V.x));V.y=Math.min(b,Math.max(b-h,V.y))}
+function zoom(k,px,py){const z=Math.min(2.5,Math.max(minZ()*.8,V.z*k));V.x=px-(px-V.x)*z/V.z;V.y=py-(py-V.y)*z/V.z;V.z=z;draw()}
+function center(s){V.z=Math.max(V.z,.62);const b=$('vb').offsetHeight||140;V.x=V.W/2-(s[1]+s[3])/2*V.z;V.y=(V.top+V.Hh-b)/2-(s[2]+s[4])/2*V.z;draw()}
+const linesOf=x=>!x?[]:x[1]===1?[x[0]]:x[4]?x[4].split(' / '):[];
+function select(c,move,from){
+  V.sel=c;const x=c&&d.X.find(r=>r[0]===c),L=linesOf(x);V.hit=c?V.h.H.filter(s=>s[0]===c):[];V.i=0;
+  V.line=new Set(L);V.same=new Set(L.length?d.X.filter(r=>r[4]&&r[4].split(' / ').some(l=>V.line.has(l))).map(r=>r[0]):[]);
+  if(c&&move&&V.hit[0])center(V.hit[0]);panel(x,from);draw();
+}
+function panel(x,from){
+  const b=$('vb');
+  if(!x){b.innerHTML=from?`<p style="margin:0">${E(from[0])} 沒有標在這張圖上。點圖上的編號可看資料。</p>`:'<p style="margin:0">點圖上的編號可看資料。兩指縮放，連點兩下放大。</p>';return}
+  const on=[...V.same].filter(c=>c!==x[0]&&V.h.H.some(s=>s[0]===c)).length;
+  b.innerHTML=`<div class="code">${E(x[0])}</div><p>${E([x[2],KIND[x[1]],x[5]&&'DN '+x[5]].filter(Boolean).join(' · '))}${on?`<br>同管線的其他管件：${on} 個（藍框）`:''}</p><div class="bs">${V.hit.length>1?`<button id="vn2">下一處（${V.i+1}/${V.hit.length}）</button>`:'<button id="vc">回到標示處</button>'}<button class="m" id="vd">完整資料</button></div>`;
+  if($('vn2')&&V.hit.length>1)$('vn2').onclick=()=>{V.i=(V.i+1)%V.hit.length;center(V.hit[V.i]);panel(x)};else $('vc').onclick=()=>center(V.hit[0]);
+  $('vd').onclick=()=>{q.value=x[0];go(1);history.back();scrollTo(0,0)};
+}
+function draw(){if(!raf)raf=requestAnimationFrame(()=>{raf=0;if(V)paint()})}
+function tile(l,i){
+  const k=l+':'+i;let t=V.C.get(k);if(t){V.C.delete(k);V.C.set(k,t);return t}
+  t={b:null};V.C.set(k,t);const [o,n]=V.h.L[l].T[i],me=V,bl=new Blob([new Uint8Array(V.buf,o,n)],{type:'image/webp'});
+  createImageBitmap(bl).then(b=>{if(V!==me||!me.C.has(k)){b.close();return}t.b=b;draw()}).catch(()=>{t.bad=1});
+  for(const [kk,tt] of V.C){if(V.C.size<=110)break;if(kk[0]==='2')continue;tt.b&&tt.b.close();V.C.delete(kk)}
+  return t;
+}
+function paint(){
+  clamp();const r=V.r,T=V.h.tile;cx.setTransform(r,0,0,r,0,0);cx.fillStyle='#e6eaea';cx.fillRect(0,0,V.W,V.Hh);cx.fillStyle='#fff';cx.fillRect(V.x,V.y,V.h.w*V.z,V.h.h*V.z);
+  const want=V.z*r,lv=want>.62?0:want>.31?1:2;
+  for(const l of lv===2?[2]:[2,lv]){                         // 先畫低解析度墊底，清晰圖載入後蓋上
+    const L=V.h.L[l],s=V.z*L.s,n=Math.ceil(L.w/T),x0=Math.max(0,Math.floor(-V.x/s/T)),y0=Math.max(0,Math.floor(-V.y/s/T)),x1=Math.min(n-1,Math.floor((V.W-V.x)/s/T)),y1=Math.min(Math.ceil(L.h/T)-1,Math.floor((V.Hh-V.y)/s/T));
+    for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){const t=tile(l,y*n+x);if(!t.b)continue;
+      const a=Math.round((V.x+x*T*s)*r)/r,b=Math.round((V.y+y*T*s)*r)/r,c=Math.round((V.x+(x*T+t.b.width)*s)*r)/r,e=Math.round((V.y+(y*T+t.b.height)*s)*r)/r;cx.drawImage(t.b,a,b,c-a,e-b)}
+  }
+  const box=(s,f,k,w)=>{const p=Math.max(3,6*V.z),a=V.x+s[1]*V.z-p,b=V.y+s[2]*V.z-p,c=(s[3]-s[1])*V.z+2*p,e=(s[4]-s[2])*V.z+2*p;cx.fillStyle=f;cx.fillRect(a,b,c,e);cx.strokeStyle=k;cx.lineWidth=w;cx.strokeRect(a,b,c,e)};
+  if(V.sel)for(const s of V.h.H){if(s[0]===V.sel)continue;if(V.line.has(s[0]))box(s,'#ffbe0055','#d97f00',2);else if(V.same.has(s[0]))box(s,'#3c8cff40','#1e64dc',2)}
+  V.hit.forEach((s,i)=>box(s,'#ff3c3c44','#d00000',i===V.i?4:2));
+}
+function tap(px,py){
+  const x=(px-V.x)/V.z,y=(py-V.y)/V.z,R=22/V.z;let b=null,m0=R;
+  for(const s of V.h.H){const g=Math.hypot(Math.max(s[1]-x,0,x-s[3]),Math.max(s[2]-y,0,y-s[4]));if(g<m0){m0=g;b=s}}
+  if(b){select(b[0]);V.i=Math.max(0,V.hit.indexOf(b));panel(d.X.find(r=>r[0]===b[0]));draw()}
+}
+if(cv.addEventListener){
+  let mv=0,lt=0,lp=[0,0],tm=0;
+  cv.addEventListener('pointerdown',e=>{if(!V)return;try{cv.setPointerCapture(e.pointerId)}catch(_){}if(!V.P.size)mv=0;V.P.set(e.pointerId,[e.clientX,e.clientY]);if(V.P.size>1)mv=99});
+  cv.addEventListener('pointermove',e=>{if(!V||!V.P.has(e.pointerId))return;const o=V.P.get(e.pointerId),A=[...V.P.values()],c=[e.clientX,e.clientY];
+    if(A.length===1){mv+=Math.hypot(c[0]-o[0],c[1]-o[1]);if(mv>8){V.x+=c[0]-o[0];V.y+=c[1]-o[1]}else return;V.P.set(e.pointerId,c);draw();return}
+    if(A.length>2)return;const u=A[0]===o?A[1]:A[0],d0=Math.hypot(o[0]-u[0],o[1]-u[1]),d1=Math.hypot(c[0]-u[0],c[1]-u[1]);V.x+=(c[0]-o[0])/2;V.y+=(c[1]-o[1])/2;V.P.set(e.pointerId,c);if(d0>5)zoom(d1/d0,(c[0]+u[0])/2,(c[1]+u[1])/2)});
+  const up=e=>{if(!V||!V.P.delete(e.pointerId)||V.P.size||mv>8||e.type==='pointercancel')return;const t=Date.now(),p=[e.clientX,e.clientY];
+    if(t-lt<300&&Math.hypot(p[0]-lp[0],p[1]-lp[1])<30){clearTimeout(tm);lt=0;zoom(V.z<.6?.75/V.z:minZ()/V.z,...p);return}lt=t;lp=p;tm=setTimeout(()=>V&&tap(...p),300)};
+  cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+  cv.addEventListener('wheel',e=>{if(V){e.preventDefault();zoom(Math.exp(-e.deltaY*.002),e.clientX,e.clientY)}},{passive:false});
+  // iOS Safari 會另外送出縮放手勢，擋掉以免整頁放大
+  document.addEventListener('gesturestart',e=>{if(V)e.preventDefault()});
+}
+
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{ready='，已可離線使用';if(d&&!q.value)go(1);navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}).catch(()=>{});
 </script></body></html>
