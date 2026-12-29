@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>查編碼</title>
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="查編碼">
+<meta name="theme-color" content="#0b3b4a"><meta name="robots" content="noindex,nofollow">
+<style>
+:root{--bg:#f3f5f4;--ink:#10201f;--mut:#51625f;--line:#cdd6d3;--card:#fff;--bar:#0b3b4a;--acc:#0b5f76}
+@media(prefers-color-scheme:dark){:root{--bg:#0d1514;--ink:#e9f0ee;--mut:#9fb0ac;--line:#2b3a37;--card:#152120;--bar:#0a2c37;--acc:#6cc6de}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.45 -apple-system,"PingFang TC","Noto Sans TC",Roboto,sans-serif;-webkit-text-size-adjust:100%}
+header{position:sticky;top:0;z-index:2;background:var(--bar);padding:calc(env(safe-area-inset-top) + 10px) 16px 12px}
+.row{display:flex;gap:8px;max-width:680px;margin:auto}
+input{flex:1;min-width:0;height:54px;border:0;border-radius:10px;padding:0 14px;font:600 23px ui-monospace,Menlo,"Roboto Mono",monospace;background:#fff;color:#10201f}
+input::placeholder{color:#75848a;font-weight:400}
+header button{height:54px;min-width:58px;border:1px solid #ffffff55;border-radius:10px;background:none;color:#fff;font-size:16px}
+main{max-width:680px;margin:auto;padding:16px 16px calc(env(safe-area-inset-bottom) + 32px)}
+.code{font:600 19px ui-monospace,Menlo,"Roboto Mono",monospace;overflow-wrap:anywhere}
+h1{font-size:28px;line-height:1.2;margin:2px 0 4px}h2{font-size:16px;color:var(--mut);margin:24px 0 8px}
+.mut{color:var(--mut);font-size:15px}
+dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:14px 0 0}dt{color:var(--mut)}dd{margin:0;overflow-wrap:anywhere}
+ul{list-style:none;margin:0;padding:0;background:var(--card);border:1px solid var(--line);border-radius:10px}
+li+li{border-top:1px solid var(--line)}li{padding:11px 14px;overflow-wrap:anywhere}
+li b{display:block;font-weight:600}li small{color:var(--mut);font-size:14px}li small.code{font-weight:500}
+li button{all:unset;display:block;width:calc(100% + 28px);margin:-11px -14px;padding:11px 14px;box-sizing:border-box;cursor:pointer}
+li button:focus-visible,header button:focus-visible,summary:focus-visible,.back:focus-visible{outline:3px solid var(--acc);outline-offset:-3px}
+details{margin-top:12px}summary{padding:10px 0;color:var(--acc);cursor:pointer}
+.back{border:0;background:none;color:var(--acc);font-size:17px;padding:8px 0 14px}
+.btn{font:inherit;font-weight:600;min-height:50px;padding:0 22px;border:1px solid var(--acc);border-radius:10px;background:var(--bar);color:#fff}.btn.alt{background:none;color:var(--acc);font-weight:400}
+.sp{margin:0;border-top:1px solid var(--line)}dl+.sp{margin-top:12px}.sp summary{padding:12px 0;font-weight:600;color:var(--ink)}.sp summary small{font-weight:400;font-size:15px;color:var(--mut);margin-left:10px}.in{margin:0 0 14px 18px;font-size:16px}.in dt{max-width:7em}
+.warn{border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:var(--card);margin-bottom:16px}
+</style></head><body>
+<header><div class="row"><input id="q" inputmode="decimal" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" placeholder="輸入編碼" aria-label="輸入編碼或名稱"><button id="kb" aria-label="切換鍵盤">ABC</button><button id="cl">清除</button></div></header>
+<input type="file" id="f" accept=".json,application/json" hidden>
+<main id="m" aria-live="polite">載入中…</main>
+<script>
+const $=i=>document.getElementById(i),q=$('q'),m=$('m'),E=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const KIND=['管件（閥、濾器、軟管等）','管線','設備','艙櫃液位感測器','艙櫃液位／溫度開關'],BASIS={'清單':'manual 清單列在此系統','泵浦':'含此系統的泵浦','相關':'相關設備的 manual','缺檔':'清單有列，但資料夾內找不到檔案'};
+let d,N,last='',ready='';
+const li=a=>'<ul>'+a.map(x=>'<li>'+x+'</li>').join('')+'</ul>';
+const dwg=i=>`<b>${E(d.D[i][1]||d.D[i][0])}</b><small class="code">${E(d.D[i][0])}</small>`;
+function sys(s,own,pumps){
+  const S=d.S[s];if(!S)return '';
+  const seen=new Set(own),pid=own.filter(i=>d.D[i][2]),oth=own.filter(i=>!d.D[i][2]),same=S[1].filter(i=>!seen.has(i));let h='';
+  if(own.length){
+    h+='<h2>出現在這些 PID／系統圖</h2>'+(pid.length?li(pid.map(dwg)):'<p class="mut">這個編碼沒有標在 PID 上。</p>');
+    if(same.length)h+=`<details${pid.length?'':' open'}><summary>同系統的其他 PID（${same.length}）</summary>${li(same.map(dwg))}</details>`;
+    if(oth.length)h+=`<details><summary>其他圖面（${oth.length}）</summary>${li(oth.map(dwg))}</details>`;
+  }else h+='<h2>此系統的 PID／系統圖</h2>'+(same.length?li(same.map(dwg)):'<p class="mut">沒有這個系統的 PID。</p>');
+  const mm=(pumps||[]).map(f=>`<b>${E(f)}</b><small>這台的 data sheet，在「${E(d.pg)}」的「17 Data Sheets」</small>`).concat(S[2].map(x=>`<b>${E(x[0])}</b><small>${BASIS[x[1]]}</small>`));
+  return h+'<h2>Manuals</h2>'+(mm.length?li(mm):'<p class="mut">manual 資料夾內沒有這個系統的專屬 manual。</p>');
+}
+const F=n=>n==null?'':String(n);
+function pipeRow(i){
+  const [dn,inch,c,sp,leg,di]=d.P[i],k=c&&d.C[c];let r=[['公稱管徑','DN '+dn+(inch?'（'+inch+' 吋）':'')]];
+  if(sp){r.push(['外徑',F(sp[0])+' mm']);
+    if(sp[1])r.push(['標準壁厚',F(sp[1])+' mm'],['內徑',F(Math.round((sp[0]-2*sp[1])*100)/100)+' mm（外徑減兩倍壁厚）']);else r.push(['標準壁厚','各 PID 不同，請查圖']);
+    if(sp[2])r.push(['櫃內壁厚',F(sp[2])+' mm']);
+    r.push(['來源',sp[3]?'這張 PID 沒列，取自其他 PID 的同類管材':d.D[di][1]+' 的管材表']);
+  }else r.push(['規格','PID 管材表沒有列出這個尺寸']);
+  const T=a=>`<dl class="in">${a.map(q=>`<dt>${q[0]}</dt><dd>${E(q[1])}</dd>`).join('')}</dl>`;
+  let h=`<details class="sp"><summary>DN ${E(dn)}<small>${sp?'外徑 '+F(sp[0])+' mm':'規格'}</small></summary>${T(r)}</details>`;
+  if(k)h+=`<details class="sp"><summary>管級 ${E(c)}<small>${E(k[2])}</small></summary>${T([['第 1 碼 '+c[0],k[0]+' 級管。依介質、壓力、溫度分級，I 級要求最高，III 級最低'],['材質 '+k[1],k[2]],['壓力 '+k[3],'壓力等級 PN '+k[3]+'（bar）']].concat(leg?[['PID 圖例',leg]]:[]))}${/PT160/.test(c)?'<p class="mut">部分 PID 圖例對精密管寫 PN10 或 PN16，與編碼的 160 不同。系統壓力以該圖標示為準。</p>':''}</details>`;
+  return h;
+}
+function path(s){const S=d.S[s];return `<div class="mut">${E(S[3])}<br>› ${s.slice(0,2)} ${E(S[4])}<br>› ${s} ${E(S[0])}</div>`}
+function comps(s){const u=d.S[s][5];return u.length?`<details><summary>此系統的 UniSea component（${u.length}）</summary>${li(u.map(c=>`<b>${E(c[1])}</b><small class="code">${E(c[0])}</small>`))}</details>`:''}
+function card(x,back){
+  const s=x[0].slice(0,3),R=[['名稱',x[2]],['類別',KIND[x[1]]],['管線',x[4]],['位置',x[3]]].concat(x[9]?x[9].rows:[]).filter(r=>r[1]);
+  m.innerHTML=(back?'<button class="back" id="bk">‹ 回到結果</button>':'')+`<div class="code">${E(x[0])}</div><h1>${E(d.S[s][0])}</h1>${path(s)}<dl>${R.map(r=>`<dt>${r[0]}</dt><dd>${E(r[1])}</dd>`).join('')}</dl>`+(x[1]===3?'<p class="mut">接線盒標籤印 823，圖面與 IO List 用 822，指同一支感測器。</p>':'')+[...new Set(x[6])].map(pipeRow).join('')+sys(s,x[7],x[8])+comps(s);
+  if(back)$('bk').onclick=()=>go(1);scrollTo(0,0);
+}
+function rows(a){return li(a.map(x=>`<button data-c="${E(x[0])}"><b class="code">${E(x[0])}</b><small>${E(d.S[x[0].slice(0,3)][0])}${x[2]?' · '+E(x[2]):''}${x[5]?' · DN '+E(x[5]):''}</small></button>`))}
+function list(a,head){
+  m.innerHTML=(head||'')+(a.length?`<h2>${a.length>60?'前 60 筆，共 ':''}${a.length} 筆</h2>`+rows(a.slice(0,60)):'');
+  m.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>card(d.X.find(x=>x[0]===b.dataset.c),1));scrollTo(0,0);
+}
+// 艙櫃標籤與艙號查詢
+function tank(t){
+  const r=t.match(/(?:^|[^a-z])(?:tk|li|tank)[\s._-]*0*(\d{1,3})(?!\d)[\s_-]*([ab](?![a-z]))?(?:_?(\d)(?!\d))?/i)||t.match(/^0*(\d{1,3})\s*([ab])$/i);if(!r)return null;
+  const T=r[1],L=(r[2]||'').toUpperCase(),n=+(r[3]||(t.match(/_li(\d)$/i)||[])[1]||0),lv=L||/jb|82[23]_|_li/i.test(t),sw=!/^82[23]_/.test(t)&&t.match(/^\d{3}(?=_)/);
+  const a=d.X.filter(x=>x[9]&&x[9].tank===T&&(sw?x[0].startsWith(sw[0]):!lv||x[1]===3)&&(!L||x[9].letter===L)&&(!n||!x[9].no||x[9].no===n));
+  if(lv||sw)return a;
+  const re=new RegExp('\\b(?:TK|TANK)\\.? ?(?:PS |SB |MID )?0*'+T+'[AB]?\\b','i');return a.concat(d.X.filter(x=>!x[9]&&re.test(x[2])));
+}
+function go(force){
+  if(!d)return;const t=q.value.trim();if(t===last&&!force)return;last=t;
+  if(!t){m.innerHTML=`<p>輸入銘牌或圖面上的編碼。點、橫線可省略，也可以只輸入前三碼看系統。</p><p class="mut">按 ABC 可用英文名稱查，例如 bilge pump；或艙櫃標籤，例如 TK 1A。</p><p class="mut">只供辨識。隔離或操作閥件前，請以正式圖面與現場確認為準。</p><p class="mut">資料日期 ${d.built}，存在這支裝置${ready}</p><p><button class="btn alt" id="up">更換資料檔</button></p>`;$('up').onclick=pick;return}
+  const e=d.X.find(x=>x[0].toLowerCase()===t.toLowerCase());if(e)return card(e);
+  const k=tank(/^82[23][\s._-]?\d{3}([\s._-]?\d){0,2}$/.test(t)&&!d.X.some(x=>!x[9]&&x[10].startsWith(t.replace(/\D/g,'')))?t.replace(/\D/g,'').replace(/^82[23](\d{3})(\d?).*/,(_,a,b)=>'823_TK'+a+(b?'_'+b:'')):/^0\d\d$/.test(t)?'TK'+t:t);
+  if(k&&k.length)return k.length===1?card(k[0]):list(k,`<p class="mut">與「${E(t)}」相關的艙櫃編碼</p>`);
+  if(/[a-z]/i.test(t)){
+    const w=t.toLowerCase().split(/\s+/);
+    const a=d.X.filter((x,i)=>w.every(k=>N[i].includes(k)));return list(a,`<p class="mut">${a.length?'名稱或系統含':'找不到名稱或系統含'}「${E(t)}」${a.length?'':'的編碼。'}</p>`);
+  }
+  const n=t.replace(/\D/g,'');if(!n){m.innerHTML='<p>請輸入數字編碼或英文名稱。</p>';return}
+  const ex=d.X.filter(x=>x[10]===n);if(ex.length===1)return card(ex[0]);
+  const pre=ex.length?ex:d.X.filter(x=>x[10].startsWith(n)),s=n.slice(0,3),S=d.S[s];
+  if(n.length===3&&S){list(pre);m.insertAdjacentHTML('afterbegin',`<div class="code">${s}</div><h1>${E(S[0])}</h1>`+path(s)+sys(s,[])+comps(s));return}
+  if(pre.length)return pre.length===1?card(pre[0]):list(pre,S&&n.length>3?`<div class="code">${s}</div><h1>${E(S[0])}</h1>`:'');
+  const inc=n.length>3?d.X.filter(x=>x[10].includes(n)):[];
+  if(inc.length)return list(inc,'<p class="mut">沒有以此開頭的編碼，以下編碼中間含有這串數字。</p>');
+  if(S){m.innerHTML=`<div class="warn">索引裡沒有 <span class="code">${E(t)}</span>。前三碼 ${s} 屬於下面這個系統，請核對編碼有沒有打錯。</div><h1>${E(S[0])}</h1>`+path(s)+sys(s,[])+comps(s);return}
+  m.innerHTML=`<div class="warn">查不到 <span class="code">${E(t)}</span>，前三碼也不是已知的系統。</div>`;
+}
+q.oninput=()=>go();q.onkeydown=e=>{if(e.key==='Enter')q.blur()};
+$('cl').onclick=()=>{q.value='';go();q.focus()};
+$('kb').onclick=()=>{const n=q.inputMode==='decimal';q.inputMode=n?'text':'decimal';$('kb').textContent=n?'123':'ABC';q.blur();q.focus()};
+// 資料只存在裝置的 IndexedDB，不會上傳
+const db=(m,f)=>new Promise((ok,no)=>{const o=indexedDB.open('component-finder',1);o.onupgradeneeded=()=>o.result.createObjectStore('kv');o.onerror=()=>no(o.error);o.onsuccess=()=>{const t=o.result.transaction('kv',m),r=f(t.objectStore('kv'));t.oncomplete=()=>{o.result.close();ok(r.result)};t.onerror=t.onabort=()=>no(t.error)}});
+function use(j){d=j;d.X.forEach(x=>x[10]=x[0].replace(/\D/g,''));N=d.X.map(x=>(x[2]+' '+d.S[x[0].slice(0,3)][0]).toLowerCase());go(1);q.focus()}
+function pick(){$('f').value='';$('f').click()}
+$('f').onchange=async e=>{const f=e.target.files[0];if(!f)return;let j;
+  try{j=JSON.parse(await f.text());if(j.app!=='component-finder'||j.schema!==1||!Array.isArray(j.X))throw 0}catch(_){return empty('這不是正確的資料檔。請選擇同事傳給你的「編碼資料」.json 檔。')}
+  try{await db('readwrite',s=>s.put(j,'data'))}catch(_){use(j);m.insertAdjacentHTML('afterbegin','<div class="warn">資料可以使用，但無法存到這支裝置，關閉後要重新匯入。請確認不是無痕模式，且儲存空間足夠。</div>');return}
+  navigator.storage&&navigator.storage.persist&&navigator.storage.persist();q.value='';use(j)};
+function empty(err){
+  if(err&&d){go(1);m.insertAdjacentHTML('afterbegin',`<div class="warn">${err}</div>`);return}
+  const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1),app=navigator.standalone||matchMedia('(display-mode: standalone)').matches;
+  m.innerHTML=(err?`<div class="warn">${err}</div>`:'')+(app?'':`<h1>1. 加入主畫面</h1><p>${ios?'用 Safari 開啟這頁，按「分享」，再選「加入主畫面」。':'按瀏覽器選單，再選「安裝應用程式」或「加到主畫面」。'}</p>${ios?'<p><b>加入後，請從主畫面的圖示開啟，再匯入資料。</b>在 Safari 裡匯入的資料不會帶過去。</p>':''}`)+`<h1>${app?'':'2. '}匯入資料檔</h1><p>選擇收到的「編碼資料」.json 檔。只需匯入一次，之後離線也能查。</p><button class="btn" id="im">選擇資料檔</button><p class="mut">資料只存在這支裝置，不會上傳。</p>`;$('im').onclick=pick}
+db('readonly',s=>s.get('data')).then(j=>j?use(j):empty()).catch(()=>empty());
+if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{ready='，已可離線使用';if(d&&!q.value)go(1);navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}).catch(()=>{});
+</script></body></html>
