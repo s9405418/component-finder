@@ -301,11 +301,11 @@ function toolList(){
 function more(){
   const n=Object.keys(PK).length,th=LS.get('th','auto');
   m.innerHTML=status()+sec('這支裝置上的資料',li([`<b>編碼資料</b><small>${E(day(have().data))}，${d.X.length.toLocaleString()} 筆</small>`,`<b>PID 圖檔</b><small>${n?E(day(have().pid))+'，'+n+' 張':'還沒匯入'}</small>`,`<b>離線使用</b><small>${ready?'已可離線使用':'準備中，請保持連線'}</small>`]))
-  +'<p class="act"><button class="btn" id="up">匯入資料檔或 PID 圖檔</button></p><p class="mut">資料只存在這支裝置，不會上傳。</p>'
+  +'<p class="act"><button class="btn" id="up">匯入資料檔或 PID 圖檔</button></p>'+ALT()+'<p class="mut">資料只存在這支裝置，不會上傳。</p>'
   +sec('外觀',`<div class="seg3">${[['auto','跟隨手機'],['light','淺色'],['dark','深色']].map(t=>`<button data-th="${t[0]}" aria-pressed="${th===t[0]}">${t[1]}</button>`).join('')}</div>`)
   +(d.K?sec('色帶代表的介質',`<div class="leg">${Object.keys(MED).map(k=>`<span class="b-${k}"><i class="band"></i>${MED[k]}</span>`).join('')}<span class="b-none"><i class="band"></i>其他</span></div><p class="mut">依 ISO 14726 的分類色，按系統標示。不代表現場管路的實際色標。</p>`):'')
   +sec('編碼怎麼讀',li([['設備','系統 . 項目 . 序號'],['管線','系統 - 管線號 - 管徑'],['管件','系統 . 管線號＋第幾件']].map(r=>`<b>${r[0]}</b><small>${r[1]}</small>`)))+`<p class="mut" id="ver">${DEV?'測試版：功能與資料未經確認。':''}</p>`;
-  $('up').onclick=pick;if(typeof caches!=='undefined')caches.keys().then(k=>{const v=k.find(x=>x.startsWith(DEV?'cfdev-':'cf-'));if(v&&$('ver'))$('ver').textContent+=' 程式版本 '+v.split('-')[1]});
+  $('up').onclick=()=>pick();altOn();if(typeof caches!=='undefined')caches.keys().then(k=>{const v=k.find(x=>x.startsWith(DEV?'cfdev-':'cf-'));if(v&&$('ver'))$('ver').textContent+=' 程式版本 '+v.split('-')[1]});
 }
 const theme=()=>{const t=LS.get('th','auto');if(document.documentElement)t==='auto'?document.documentElement.removeAttribute('data-theme'):document.documentElement.setAttribute('data-theme',t)};
 
@@ -327,8 +327,18 @@ $('cl').onmousedown=e=>e.preventDefault();$('cl').onclick=()=>{q.value='';go();q
 // ---- 資料只存在裝置的 IndexedDB，不會上傳 ----
 const db=(m,f)=>new Promise((ok,no)=>{const o=indexedDB.open(DEV?'component-finder-dev':'component-finder',1);o.onupgradeneeded=()=>o.result.createObjectStore('kv');o.onerror=()=>no(o.error);o.onsuccess=()=>{const t=o.result.transaction('kv',m),r=f(t.objectStore('kv'));t.oncomplete=()=>{o.result.close();ok(r.result)};t.onerror=t.onabort=()=>no(t.error)}});
 function use(j){d=j;d.X.forEach(x=>x[10]=x[0].replace(/\D/g,''));BY=new Map(d.X.map(x=>[x[0],x]));N=d.X.map(x=>((x[9]&&x[9].kw||'')+' '+x[2]+' '+d.S[sf(x)][0]).toLowerCase());document.body.classList.remove('nodata');render();if(st.v==='find'&&matchMedia('(hover: hover) and (pointer: fine)').matches)q.focus()}
-function pick(){busy=1;$('f').value='';$('f').click()}
-$('f').onchange=async e=>{const F=[...e.target.files];if(!F.length)return;let nd=null,np=0,err='';
+// Android 的一般選檔視窗可能只列相機和相片，所以先用檔案管理員的選檔功能，沒有才退回 input；另留一顆按鈕換另一種方式
+const AND=typeof navigator!=='undefined'&&/Android/i.test(navigator.userAgent),ALT=()=>AND?'<p><button class="link" data-act="alt">選不到檔案？換一種方式選</button></p>':'';
+const altOn=()=>{const b=m.querySelector('[data-act=alt]');if(b)b.onclick=()=>pick(1)};
+function pickIn(){const f=$('f');f.value='';if(AND)f.accept='application/*,text/*';else f.removeAttribute('accept');f.click()}   // 不收相片和影片，系統就不會只給相機和相簿
+async function pickFs(){
+  let H;try{H=await window.showOpenFilePicker({multiple:true})}catch(e){if(e.name==='AbortError')busy=0;else pickIn();return}
+  try{await take(await Promise.all(H.map(h=>h.getFile())))}catch(_){const t='讀不到選的檔案。請先把檔案下載到手機，再選一次。';d?note(t):empty(t)}
+}
+let how='';
+function pick(alt){busy=1;const fs=AND&&typeof window.showOpenFilePicker==='function';how=alt===1&&how!=='in'&&fs?'in':fs?'fs':'in';how==='fs'?pickFs():pickIn()}
+$('f').onchange=e=>take([...e.target.files]);
+async function take(F){if(!F.length)return;let nd=null,np=0,err='';
   for(const f of F){
     try{
       if(await f.slice(0,7).text()==='CFPID1\n'){
@@ -346,12 +356,12 @@ $('f').onchange=async e=>{const F=[...e.target.files];if(!F.length)return;let nd
   }
   navigator.storage&&navigator.storage.persist&&navigator.storage.persist();
   if(nd)use(nd);else if(d)render();else return empty(err||'PID 圖檔已存好，還需要匯入「編碼資料」.json 檔。');
-  if(err||nd||np)note(err||`已匯入${nd?'編碼資料':''}${nd&&np?'和':''}${np?` ${np} 張 PID 圖`:''}。${newer().length?'但還不是最新版：'+newer().map(x=>x.t).join('、')+'。':''}`)};
+  if(err||nd||np)note(err||`已匯入${nd?'編碼資料':''}${nd&&np?'和':''}${np?` ${np} 張 PID 圖`:''}。${newer().length?'但還不是最新版：'+newer().map(x=>x.t).join('、')+'。':''}`)}
 function setPk(hs){PK={};(hs||[]).forEach(h=>PK[h.no]=h)}
 function empty(err){
   document.body.classList.add('nodata');$('hf').hidden=true;$('ht').hidden=false;$('ht').className='row root';$('hs').hidden=true;$('hn').textContent='查編碼';
   const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1),app=navigator.standalone||matchMedia('(display-mode: standalone)').matches;
-  m.innerHTML=(err?`<div class="warn">${err}</div>`:'')+(app?'':`<h1>1. 加入主畫面</h1><p>${ios?'用 Safari 開啟這頁，按「分享」，再選「加入主畫面」。':'按瀏覽器選單，再選「安裝應用程式」或「加到主畫面」。'}</p>${ios?'<p><b>加入後，請從主畫面的圖示開啟，再匯入資料。</b>在 Safari 裡匯入的資料不會帶過去。</p>':''}`)+`<h1>${app?'':'2. '}匯入資料檔</h1><p>選擇收到的「編碼資料」.json 檔。只需匯入一次，之後離線也能查。</p><button class="btn" id="im">選擇資料檔</button><p class="mut">資料只存在這支裝置，不會上傳。</p>`;$('im').onclick=pick}
+  m.innerHTML=(err?`<div class="warn">${err}</div>`:'')+(app?'':`<h1>1. 加入主畫面</h1><p>${ios?'用 Safari 開啟這頁，按「分享」，再選「加入主畫面」。':'按瀏覽器選單，再選「安裝應用程式」或「加到主畫面」。'}</p>${ios?'<p><b>加入後，請從主畫面的圖示開啟，再匯入資料。</b>在 Safari 裡匯入的資料不會帶過去。</p>':''}`)+`<h1>${app?'':'2. '}匯入資料檔</h1><p>選擇收到的「編碼資料」.json 檔。只需匯入一次，之後離線也能查。</p><button class="btn" id="im">選擇資料檔</button>${ALT()}<p class="mut">資料只存在這支裝置，不會上傳。</p>`;$('im').onclick=()=>pick();altOn()}
 
 // ---- 啟動（在各模組登記完之後執行）----
 function boot(){
