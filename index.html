@@ -1,9 +1,9 @@
 <!doctype html>
 <html lang="zh-Hant"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>查編碼</title>
+<title>OriMate</title>
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png">
-<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="查編碼">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="OriMate">
 <meta name="theme-color" content="#0b3b4a"><meta name="robots" content="noindex,nofollow">
 <style>
 :root{--bg:#edf1f2;--ink:#0e1f25;--mut:#50636b;--line:#cfd9dc;--card:#fff;--bar:#0b3b4a;--acc:#0b5f76;--sel:#dbe9ed;--plate:#fdfefe;--pink:#0e1f25;--open:#0a7a35;--shut:#c01818;--hold:#8a5a00;--amb:#ffb000;--sheen:#ffffff;
@@ -346,7 +346,7 @@ function more(){
   +'<p class="act"><button class="btn" id="up">匯入資料檔或 PID 圖檔</button></p>'+ALT()+'<p class="mut">資料只存在這支裝置，不會上傳。</p>'
   +sec('外觀',`<div class="seg3">${[['auto','跟隨手機'],['light','淺色'],['dark','深色']].map(t=>`<button data-th="${t[0]}" aria-pressed="${th===t[0]}">${t[1]}</button>`).join('')}</div>`)
   +(d.K?sec('色帶代表的介質',`<div class="leg">${Object.keys(MED).map(k=>`<span class="b-${k}"><i class="band"></i>${MED[k]}</span>`).join('')}<span class="b-none"><i class="band"></i>其他</span></div><p class="mut">依 ISO 14726 的分類色，按系統標示。不代表現場管路的實際色標。</p>`):'')
-  +sec('編碼怎麼讀',li([['設備','系統 . 項目 . 序號'],['管線','系統 - 管線號 - 管徑'],['管件','系統 . 管線號＋第幾件']].map(r=>`<b>${r[0]}</b><small>${r[1]}</small>`)))+`<p class="mut" id="ver">${DEV?'測試版：功能與資料未經確認。':''}</p>`;
+  +sec('編碼怎麼讀',li([['設備','系統 . 項目 . 序號'],['管線','系統 - 管線號 - 管徑'],['管件','系統 . 管線號＋第幾件']].map(r=>`<b>${r[0]}</b><small>${r[1]}</small>`)))+`<p class="mut" id="ver">OriMate，原名「查編碼」。${DEV?'測試版：功能與資料未經確認。':''}</p>`;
   $('up').onclick=()=>pick();altOn();if(typeof caches!=='undefined')caches.keys().then(k=>{const v=k.find(x=>x.startsWith(DEV?'cfdev-':'cf-'));if(v&&$('ver'))$('ver').textContent+=' 程式版本 '+v.split('-')[1]});
 }
 const theme=()=>{const t=LS.get('th','auto');if(document.documentElement)t==='auto'?document.documentElement.removeAttribute('data-theme'):document.documentElement.setAttribute('data-theme',t)};
@@ -401,13 +401,13 @@ async function take(F){if(!F.length)return;let nd=null,np=0,err='';
   if(err||nd||np)note(err||`已匯入${nd?'編碼資料':''}${nd&&np?'和':''}${np?` ${np} 張 PID 圖`:''}。${newer().length?'但還不是最新版：'+newer().map(x=>x.t).join('、')+'。':''}`)}
 function setPk(hs){PK={};(hs||[]).forEach(h=>PK[h.no]=h)}
 function empty(err){
-  document.body.classList.add('nodata');$('hf').hidden=true;$('ht').hidden=false;$('ht').className='row root';$('hs').hidden=true;$('hn').textContent='查編碼';
+  document.body.classList.add('nodata');$('hf').hidden=true;$('ht').hidden=false;$('ht').className='row root';$('hs').hidden=true;$('hn').textContent='OriMate';
   const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1),app=navigator.standalone||matchMedia('(display-mode: standalone)').matches;
-  m.innerHTML=(err?`<div class="warn">${err}</div>`:'')+(app?'':`<h1>1. 加入主畫面</h1><p>${ios?'用 Safari 開啟這頁，按「分享」，再選「加入主畫面」。':'按瀏覽器選單，再選「安裝應用程式」或「加到主畫面」。'}</p>${ios?'<p><b>加入後，請從主畫面的圖示開啟，再匯入資料。</b>在 Safari 裡匯入的資料不會帶過去。</p>':''}`)+`<h1>${app?'':'2. '}匯入資料檔</h1><p>選擇收到的「編碼資料」.json 檔。只需匯入一次，之後離線也能查。</p><button class="btn" id="im">選擇資料檔</button>${ALT()}<p class="mut">資料只存在這支裝置，不會上傳。</p>`;$('im').onclick=()=>pick();altOn()}
+  m.innerHTML=(err?`<div class="warn">${err}</div>`:'')+'<p class="mut">船上隨身查：編碼、圖面、警報、盤點</p>'+(app?'':`<h1>1. 加入主畫面</h1><p>${ios?'用 Safari 開啟這頁，按「分享」，再選「加入主畫面」。':'按瀏覽器選單，再選「安裝應用程式」或「加到主畫面」。'}</p>${ios?'<p><b>加入後，請從主畫面的圖示開啟，再匯入資料。</b>在 Safari 裡匯入的資料不會帶過去。</p>':''}`)+`<h1>${app?'':'2. '}匯入資料檔</h1><p>選擇收到的「編碼資料」.json 檔。只需匯入一次，之後離線也能查。</p><button class="btn" id="im">選擇資料檔</button>${ALT()}<p class="mut">資料只存在這支裝置，不會上傳。</p>`;$('im').onclick=()=>pick();altOn()}
 
 // ---- 啟動（在各模組登記完之後執行）----
 function boot(){
-  theme();if(DEV){document.title='測試版 查編碼';for(const r of ['hf','ht'])$(r).insertAdjacentHTML('beforeend','<span class="tag">測試版</span>')}
+  theme();if(DEV){document.title='測試版 OriMate';for(const r of ['hf','ht'])$(r).insertAdjacentHTML('beforeend','<span class="tag">測試版</span>')}
   history.replaceState(st,'');
   addEventListener('popstate',e=>{if(V){shut();const f=after;after=null;if(f)f();return}if(e.state&&e.state.pid){history.back();return}st=e.state&&e.state.v?e.state:{v:'find',a:'',n:0};render();scrollTo(0,st.y||0)});
   db('readonly',s=>s.get('pids')).then(setPk).catch(()=>{}).then(()=>db('readonly',s=>s.get('data'))).then(j=>j?use(j):empty()).catch(()=>empty()).then(()=>latest());
